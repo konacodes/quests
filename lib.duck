@@ -10,7 +10,7 @@
 -- Configuration
 -- =============================================================================
 
-quack [let VERSION be "1.0.0"]
+quack [let VERSION be "1.1.0"]
 quack [let USER_AGENT be "Quests/1.0 (Duck-Lang)"]
 
 -- =============================================================================
@@ -237,7 +237,67 @@ quack [define with-query taking [base-url, params] as
 ]
 
 -- =============================================================================
+-- WebSocket Support
+-- =============================================================================
+
+-- Connect to a WebSocket server
+-- Returns: a websocket connection object with .id, .url, .connected fields
+quack [define ws-open taking [url] as
+  quack [return ws-connect(url)]
+]
+
+-- Send a message through a WebSocket connection
+-- Returns: true on success
+quack [define ws-send-message taking [conn, message] as
+  quack [return ws-send(conn, message)]
+]
+
+-- Receive a message from a WebSocket (blocking)
+-- Returns: message string, or nil if connection closed
+quack [define ws-read taking [conn] as
+  quack [return ws-receive(conn)]
+]
+
+-- Send a message and wait for a response (request/response pattern)
+-- Returns: the response message
+quack [define ws-request taking [conn, message] as
+  quack [ws-send(conn, message)]
+  quack [return ws-receive(conn)]
+]
+
+-- Check if a WebSocket is still connected
+-- Returns: true if connected, false otherwise
+quack [define ws-is-open taking [conn] as
+  quack [return ws-connected(conn)]
+]
+
+-- Close a WebSocket connection
+-- Returns: true on success
+quack [define ws-disconnect taking [conn] as
+  quack [return ws-close(conn)]
+]
+
+-- Send JSON data through a WebSocket
+quack [define ws-send-json taking [conn, data] as
+  quack [let message be json-stringify(data)]
+  quack [return ws-send(conn, message)]
+]
+
+-- Receive and parse JSON from a WebSocket
+quack [define ws-read-json taking [conn] as
+  quack [let message be ws-receive(conn)]
+  quack [if message == nil then
+    quack [return nil]
+  ]
+  quack [attempt
+    quack [return json-parse(message)]
+  rescue err
+    quack [return message]
+  ]
+]
+
+-- =============================================================================
 -- Library loaded message
 -- =============================================================================
 
-quack [print "Quests HTTP library loaded. Happy requesting!"]
+quack [print "Quests library loaded (HTTP + WebSocket). Happy requesting!"]
