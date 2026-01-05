@@ -1,0 +1,243 @@
+-- Quests: Clean HTTP Requests for Duck
+-- A simple, elegant way to make web requests
+--
+-- Usage:
+--   quack [migrate "git+konacodes/quests" as quest]
+--   quack [let response be quest.get("https://api.example.com/data")]
+--   quack [print response.body]
+
+-- =============================================================================
+-- Configuration
+-- =============================================================================
+
+quack [let VERSION be "1.0.0"]
+quack [let USER_AGENT be "Quests/1.0 (Duck-Lang)"]
+
+-- =============================================================================
+-- Response Helpers
+-- =============================================================================
+
+-- Check if a response was successful (2xx status code)
+quack [define is-ok taking [response] as
+  quack [let status be response.status]
+  quack [return status >= 200 and status < 300]
+]
+
+-- Check if response is a redirect (3xx)
+quack [define is-redirect taking [response] as
+  quack [let status be response.status]
+  quack [return status >= 300 and status < 400]
+]
+
+-- Check if response is a client error (4xx)
+quack [define is-client-error taking [response] as
+  quack [let status be response.status]
+  quack [return status >= 400 and status < 500]
+]
+
+-- Check if response is a server error (5xx)
+quack [define is-server-error taking [response] as
+  quack [let status be response.status]
+  quack [return status >= 500 and status < 600]
+]
+
+-- Get a human-readable status message
+quack [define status-text taking [response] as
+  quack [let s be response.status]
+  quack [if s == 200 then quack [return "OK"]]
+  quack [if s == 201 then quack [return "Created"]]
+  quack [if s == 204 then quack [return "No Content"]]
+  quack [if s == 301 then quack [return "Moved Permanently"]]
+  quack [if s == 302 then quack [return "Found"]]
+  quack [if s == 304 then quack [return "Not Modified"]]
+  quack [if s == 400 then quack [return "Bad Request"]]
+  quack [if s == 401 then quack [return "Unauthorized"]]
+  quack [if s == 403 then quack [return "Forbidden"]]
+  quack [if s == 404 then quack [return "Not Found"]]
+  quack [if s == 405 then quack [return "Method Not Allowed"]]
+  quack [if s == 429 then quack [return "Too Many Requests"]]
+  quack [if s == 500 then quack [return "Internal Server Error"]]
+  quack [if s == 502 then quack [return "Bad Gateway"]]
+  quack [if s == 503 then quack [return "Service Unavailable"]]
+  quack [return f"Status {s}"]
+]
+
+-- =============================================================================
+-- Simple Request Functions
+-- =============================================================================
+
+-- Simple GET request
+-- Returns: response struct with status, body, headers
+quack [define get taking [url] as
+  quack [return http-get(url)]
+]
+
+-- GET with custom headers
+-- headers: list of key-value pairs ["Content-Type", "application/json", ...]
+quack [define get-with-headers taking [url, headers] as
+  quack [return http-get(url, headers)]
+]
+
+-- Simple POST request
+-- body: string content to send
+quack [define post taking [url, body] as
+  quack [return http-post(url, body)]
+]
+
+-- POST with custom headers
+quack [define post-with-headers taking [url, body, headers] as
+  quack [return http-post(url, body, headers)]
+]
+
+-- =============================================================================
+-- JSON Helpers
+-- =============================================================================
+
+-- GET and parse JSON response
+quack [define get-json taking [url] as
+  quack [let response be http-get(url)]
+  quack [if is-ok(response) then
+    quack [return json-parse(response.body)]
+  otherwise
+    quack [return null]
+  ]
+]
+
+-- POST JSON data
+quack [define post-json taking [url, data] as
+  quack [let body be json-stringify(data)]
+  quack [let headers be list("Content-Type", "application/json")]
+  quack [return http-post(url, body, headers)]
+]
+
+-- =============================================================================
+-- Request Builder (for complex requests)
+-- =============================================================================
+
+-- Create a new request builder
+quack [struct request with [method, url, headers, body]]
+
+-- Start building a GET request
+quack [define build-get taking [url] as
+  quack [return request("GET", url, list(), "")]
+]
+
+-- Start building a POST request
+quack [define build-post taking [url] as
+  quack [return request("POST", url, list(), "")]
+]
+
+-- Add a header to the request
+quack [define with-header taking [req, key, value] as
+  quack [req.headers push key]
+  quack [req.headers push value]
+  quack [return req]
+]
+
+-- Add JSON content type header
+quack [define as-json taking [req] as
+  quack [return with-header(req, "Content-Type", "application/json")]
+]
+
+-- Add authorization header
+quack [define with-auth taking [req, token] as
+  quack [return with-header(req, "Authorization", f"Bearer {token}")]
+]
+
+-- Add basic auth header
+quack [define with-basic-auth taking [req, username, password] as
+  quack [let credentials be f"{username}:{password}"]
+  quack [let encoded be base64-encode(credentials)]
+  quack [return with-header(req, "Authorization", f"Basic {encoded}")]
+]
+
+-- Set the request body
+quack [define with-body taking [req, content] as
+  quack [req.body becomes content]
+  quack [return req]
+]
+
+-- Set JSON body
+quack [define with-json-body taking [req, data] as
+  quack [let json-body be json-stringify(data)]
+  quack [let updated be with-body(req, json-body)]
+  quack [return as-json(updated)]
+]
+
+-- Execute the request
+quack [define send taking [req] as
+  quack [if req.method == "GET" then
+    quack [if len(req.headers) > 0 then
+      quack [return http-get(req.url, req.headers)]
+    otherwise
+      quack [return http-get(req.url)]
+    ]
+  ]
+  quack [if req.method == "POST" then
+    quack [if len(req.headers) > 0 then
+      quack [return http-post(req.url, req.body, req.headers)]
+    otherwise
+      quack [return http-post(req.url, req.body)]
+    ]
+  ]
+]
+
+-- =============================================================================
+-- Utility Functions
+-- =============================================================================
+
+-- URL encode a string (basic implementation)
+quack [define url-encode taking [text] as
+  quack [let result be ""]
+  quack [let i be 0]
+  quack [while i < len(text) do
+    quack [let char be text at i]
+    quack [if char == " " then
+      quack [result becomes result + "%20"]
+    otherwise
+      quack [if char == "&" then
+        quack [result becomes result + "%26"]
+      otherwise
+        quack [if char == "=" then
+          quack [result becomes result + "%3D"]
+        otherwise
+          quack [if char == "?" then
+            quack [result becomes result + "%3F"]
+          otherwise
+            quack [result becomes result + char]
+          ]
+        ]
+      ]
+    ]
+    quack [i becomes i + 1]
+  ]
+  quack [return result]
+]
+
+-- Build query string from a list of key-value pairs
+quack [define build-query taking [params] as
+  quack [let result be ""]
+  quack [let i be 0]
+  quack [while i < len(params) do
+    quack [let key be params at i]
+    quack [let value be params at (i + 1)]
+    quack [if i > 0 then
+      quack [result becomes result + "&"]
+    ]
+    quack [result becomes result + url-encode(key) + "=" + url-encode(value)]
+    quack [i becomes i + 2]
+  ]
+  quack [return result]
+]
+
+-- Build a URL with query parameters
+quack [define with-query taking [base-url, params] as
+  quack [let query be build-query(params)]
+  quack [return f"{base-url}?{query}"]
+]
+
+-- =============================================================================
+-- Library loaded message
+-- =============================================================================
+
+quack [print "Quests HTTP library loaded. Happy requesting!"]
