@@ -249,7 +249,8 @@ quack [define ws-open taking [url] as
 -- Send a message through a WebSocket connection
 -- Returns: true on success
 quack [define ws-send-message taking [conn, message] as
-  quack [return ws-send conn message]
+  quack [let result be [ws-send conn message]]
+  quack [return result]
 ]
 
 -- Receive a message from a WebSocket (blocking)
@@ -261,7 +262,7 @@ quack [define ws-read taking [conn] as
 -- Send a message and wait for a response (request/response pattern)
 -- Returns: the response message
 quack [define ws-request taking [conn, message] as
-  quack [ws-send conn message]
+  quack [let sent be [ws-send conn message]]
   quack [return ws-receive(conn)]
 ]
 
@@ -280,7 +281,8 @@ quack [define ws-disconnect taking [conn] as
 -- Send JSON data through a WebSocket
 quack [define ws-send-json taking [conn, data] as
   quack [let message be json-stringify(data)]
-  quack [return ws-send conn message]
+  quack [let result be [ws-send conn message]]
+  quack [return result]
 ]
 
 -- Receive and parse JSON from a WebSocket
